@@ -157,7 +157,7 @@ static ShaderFeatureFlags globalFeatures(CRenderContext& ctx) {
     return ctx.m_data.pMonitor && ctx.m_data.pMonitor->needsUnmodifiedCopy() && ctx.m_data.currentFB->getMirrorTexture() ? SH_FEAT_MIRROR : 0;
 }
 
-void CHyprOpenGLImpl::initEGL(bool gbm) {
+void CHyprOpenGLImpl::initEGL(bool gbm, bool surfaceless) {
     std::vector<EGLint> attrs;
     if (m_exts.KHR_display_reference) {
         attrs.push_back(EGL_TRACK_REFERENCES_KHR);
@@ -166,7 +166,8 @@ void CHyprOpenGLImpl::initEGL(bool gbm) {
 
     attrs.push_back(EGL_NONE);
 
-    m_eglDisplay = m_proc.eglGetPlatformDisplayEXT(gbm ? EGL_PLATFORM_GBM_KHR : EGL_PLATFORM_DEVICE_EXT, gbm ? m_gbmDevice : m_eglDevice, attrs.data());
+    m_eglDisplay = m_proc.eglGetPlatformDisplayEXT(surfaceless ? EGL_PLATFORM_SURFACELESS_MESA : (gbm ? EGL_PLATFORM_GBM_KHR : EGL_PLATFORM_DEVICE_EXT),
+        surfaceless ? EGL_DEFAULT_DISPLAY : (gbm ? static_cast<void*>(m_gbmDevice) : static_cast<void*>(m_eglDevice)), attrs.data());
     if (m_eglDisplay == EGL_NO_DISPLAY)
         RASSERT(false, "EGL: failed to create a platform display");
 
@@ -314,9 +315,7 @@ CHyprOpenGLImpl::CHyprOpenGLImpl() : m_drmFD(g_pCompositor->m_drmRenderNode.fd >
     loadGLProc(&m_proc.eglDupNativeFenceFDANDROID, "eglDupNativeFenceFDANDROID");
     loadGLProc(&m_proc.eglWaitSyncKHR, "eglWaitSyncKHR");
 
-    RASSERT(m_proc.eglCreateSyncKHR, "Display driver doesn't support eglCreateSyncKHR");
-    RASSERT(m_proc.eglDupNativeFenceFDANDROID, "Display driver doesn't support eglDupNativeFenceFDANDROID");
-    RASSERT(m_proc.eglWaitSyncKHR, "Display driver doesn't support eglWaitSyncKHR");
+    // Native fence entry points are optional on the DRM-less software path; explicitSyncSupported() gates their use.
 
     if (EGLEXTENSIONS.contains("EGL_EXT_device_base") || EGLEXTENSIONS.contains("EGL_EXT_device_enumeration"))
         loadGLProc(&m_proc.eglQueryDevicesEXT, "eglQueryDevicesEXT");
@@ -338,7 +337,17 @@ CHyprOpenGLImpl::CHyprOpenGLImpl() : m_drmFD(g_pCompositor->m_drmRenderNode.fd >
     RASSERT(eglBindAPI(EGL_OPENGL_ES_API) != EGL_FALSE, "Couldn't bind to EGL's opengl ES API. This means your gpu driver f'd up. This is not a hyprland issue.");
 
     bool success = false;
-    if (EGLEXTENSIONS.contains("EXT_platform_device") || !m_proc.eglQueryDevicesEXT || !m_proc.eglQueryDeviceStringEXT) {
+    if (m_drmFD < 0) {
+        if (m_proc.eglGetPlatformDisplayEXT && EGLEXTENSIONS.contains("EGL_MESA_platform_surfaceless")) {
+            LOG(Log::INFO, "EGL: initializing DRM-less surfaceless display");
+            success = true;
+            initEGL(false, true);
+        } else {
+            LOG(Log::ERR, "EGL: no DRM node and surfaceless platform is unavailable");
+        }
+    }
+
+    if (!success && (EGLEXTENSIONS.contains("EXT_platform_device") || !m_proc.eglQueryDevicesEXT || !m_proc.eglQueryDeviceStringEXT)) {
         m_eglDevice = eglDeviceFromDRMFD(m_drmFD);
 
         if (m_eglDevice != EGL_NO_DEVICE_EXT) {
