@@ -1300,7 +1300,7 @@ SUBTEST(luaSetWorkspaceUnfocusedRelative) {
 TEST_CASE(luaSetWorkspace) {
     static constexpr const char* SECOND_MONITOR = "HEADLESS-3";
 
-    CScopeGuard guard = {[&]() {
+    CScopeGuard                  guard = {[&]() {
         if (getFromSocket("/monitors all").contains(SECOND_MONITOR))
             getFromSocket(std::format("/output remove {}", SECOND_MONITOR));
     }};
