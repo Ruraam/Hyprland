@@ -324,6 +324,7 @@ CHyprOpenGLImpl::CHyprOpenGLImpl() : m_drmFD(g_pCompositor->m_drmRenderNode.fd >
     // uses glFinish()/glFlush() and does not require these entry points.
     if (m_drmFD >= 0) {
         RASSERT(m_proc.eglCreateSyncKHR, "Display driver doesn't support eglCreateSyncKHR");
+        RASSERT(m_proc.eglDestroySyncKHR, "Display driver doesn't support eglDestroySyncKHR");
         RASSERT(m_proc.eglDupNativeFenceFDANDROID, "Display driver doesn't support eglDupNativeFenceFDANDROID");
         RASSERT(m_proc.eglWaitSyncKHR, "Display driver doesn't support eglWaitSyncKHR");
     }
@@ -412,7 +413,7 @@ CHyprOpenGLImpl::CHyprOpenGLImpl() : m_drmFD(g_pCompositor->m_drmRenderNode.fd >
 
 #if defined(__linux__)
     m_exts.EGL_ANDROID_native_fence_sync_ext =
-        EGLEXTENSIONS_DISPLAY.contains("EGL_ANDROID_native_fence_sync") && m_proc.eglCreateSyncKHR && m_proc.eglDupNativeFenceFDANDROID && m_proc.eglWaitSyncKHR;
+        EGLEXTENSIONS_DISPLAY.contains("EGL_ANDROID_native_fence_sync") && m_proc.eglCreateSyncKHR && m_proc.eglDestroySyncKHR && m_proc.eglDupNativeFenceFDANDROID && m_proc.eglWaitSyncKHR;
 
     if (!m_exts.EGL_ANDROID_native_fence_sync_ext)
         LOG(Log::WARN, "Your GPU does not support explicit sync via the EGL_ANDROID_native_fence_sync extension.");
