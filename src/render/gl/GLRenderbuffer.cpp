@@ -100,6 +100,16 @@ void CGLRenderbuffer::unbind() {
             if (pixels && attrs.success && attrs.stride >= static_cast<int>(rowBytes) && length >= static_cast<size_t>(attrs.stride) * height) {
                 std::vector<uint8_t> readback(rowBytes * height);
                 glReadPixels(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height), GL_RGBA, GL_UNSIGNED_BYTE, readback.data());
+                size_t nonZeroRGBPixels = 0;
+                for (size_t i = 0; i + 3 < readback.size(); i += 4) {
+                    if (readback[i] || readback[i + 1] || readback[i + 2])
+                        ++nonZeroRGBPixels;
+                }
+                if (nonZeroRGBPixels == 0)
+                    LOG(Log::ERR, "rb: SHM readback produced no non-zero RGB pixels");
+                else
+                    LOG(Log::INFO, "rb: SHM readback verified with {} non-zero RGB pixels", nonZeroRGBPixels);
+
                 for (size_t y = 0; y < height; ++y) {
                     const auto* src = readback.data() + (height - 1 - y) * rowBytes;
                     auto*       dst = pixels + y * static_cast<size_t>(attrs.stride);
