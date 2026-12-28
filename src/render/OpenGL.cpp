@@ -170,9 +170,8 @@ void CHyprOpenGLImpl::initEGL(bool gbm, bool surfaceless) {
 
     attrs.push_back(EGL_NONE);
 
-    m_eglDisplay = m_proc.eglGetPlatformDisplayEXT(
-        surfaceless ? EGL_PLATFORM_SURFACELESS_MESA : (gbm ? EGL_PLATFORM_GBM_KHR : EGL_PLATFORM_DEVICE_EXT),
-        surfaceless ? EGL_DEFAULT_DISPLAY : (gbm ? static_cast<void*>(m_gbmDevice) : static_cast<void*>(m_eglDevice)), attrs.data());
+    m_eglDisplay = m_proc.eglGetPlatformDisplayEXT(surfaceless ? EGL_PLATFORM_SURFACELESS_MESA : (gbm ? EGL_PLATFORM_GBM_KHR : EGL_PLATFORM_DEVICE_EXT),
+                                                   surfaceless ? EGL_DEFAULT_DISPLAY : (gbm ? static_cast<void*>(m_gbmDevice) : static_cast<void*>(m_eglDevice)), attrs.data());
     if (m_eglDisplay == EGL_NO_DISPLAY)
         RASSERT(false, "EGL: failed to create a platform display");
 

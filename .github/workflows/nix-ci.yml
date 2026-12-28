@@ -14,7 +14,7 @@ jobs:
     secrets: inherit
     with:
       checkout: false
-      command: nix build 'github:${{ github.repository }}?ref=${{ github.ref }}' -L --extra-substituters "https://hyprland.cachix.org"
+      command: nix build 'github:${{ github.repository }}?ref=${{ github.ref }}' --override-input aquamarine 'github:Ruraam/aquamarine?ref=prototype/shm-allocator-phase2' -L --extra-substituters "https://hyprland.cachix.org"
 
   xdph:
     if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork)
@@ -23,7 +23,7 @@ jobs:
     secrets: inherit
     with:
       checkout: false
-      command: nix build 'github:${{ github.repository }}?ref=${{ github.ref }}#xdg-desktop-portal-hyprland' -L --extra-substituters "https://hyprland.cachix.org"
+      command: nix build 'github:${{ github.repository }}?ref=${{ github.ref }}#xdg-desktop-portal-hyprland' --override-input aquamarine 'github:Ruraam/aquamarine?ref=prototype/shm-allocator-phase2' -L --extra-substituters "https://hyprland.cachix.org"
 
   test:
     if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork)

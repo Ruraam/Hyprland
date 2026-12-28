@@ -34,10 +34,10 @@ CGLRenderbuffer::~CGLRenderbuffer() {
 CGLRenderbuffer::CGLRenderbuffer(SP<Aquamarine::IBuffer> buffer, uint32_t format) : IRenderbuffer(buffer, format) {
     g_pHyprOpenGL->makeEGLCurrent();
     CFramebufferBindingGuard bindings{g_pHyprOpenGL};
-    const bool                shm = buffer->type() == Aquamarine::BUFFER_TYPE_SHM;
+    const bool               shm = buffer->type() == Aquamarine::BUFFER_TYPE_SHM;
     Aquamarine::SDMABUFAttrs dma{};
     if (!shm) {
-        dma = buffer->dmabuf();
+        dma     = buffer->dmabuf();
         m_image = g_pHyprOpenGL->createEGLImage(dma);
         if (m_image == EGL_NO_IMAGE_KHR) {
             LOG(Log::ERR, "rb: createEGLImage failed");
@@ -50,9 +50,9 @@ CGLRenderbuffer::CGLRenderbuffer(SP<Aquamarine::IBuffer> buffer, uint32_t format
             LOG(Log::ERR, "rb: invalid or unsupported SHM buffer attributes");
             return;
         }
-        m_shm = true;
+        m_shm       = true;
         m_shmFormat = attrs.format;
-        dma.format = attrs.format;
+        dma.format  = attrs.format;
     }
 
     glGenRenderbuffers(1, &m_rbo);
@@ -90,13 +90,13 @@ void CGLRenderbuffer::unbind() {
     if (m_shm) {
         auto buffer = m_hlBuffer.lock();
         if (buffer) {
-            auto          data   = buffer->beginDataPtr(0);
-            auto*         pixels = std::get<0>(data);
-            const size_t  length = std::get<2>(data);
-            const auto    attrs  = buffer->shm();
-            const size_t  width  = static_cast<size_t>(buffer->size.x);
-            const size_t  height = static_cast<size_t>(buffer->size.y);
-            const size_t  rowBytes = width * 4;
+            auto         data     = buffer->beginDataPtr(0);
+            auto*        pixels   = std::get<0>(data);
+            const size_t length   = std::get<2>(data);
+            const auto   attrs    = buffer->shm();
+            const size_t width    = static_cast<size_t>(buffer->size.x);
+            const size_t height   = static_cast<size_t>(buffer->size.y);
+            const size_t rowBytes = width * 4;
             if (pixels && attrs.success && attrs.stride >= static_cast<int>(rowBytes) && length >= static_cast<size_t>(attrs.stride) * height) {
                 std::vector<uint8_t> readback(rowBytes * height);
                 glReadPixels(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height), GL_RGBA, GL_UNSIGNED_BYTE, readback.data());
