@@ -34,7 +34,7 @@ CGLRenderbuffer::~CGLRenderbuffer() {
 CGLRenderbuffer::CGLRenderbuffer(SP<Aquamarine::IBuffer> buffer, uint32_t format) : IRenderbuffer(buffer, format) {
     g_pHyprOpenGL->makeEGLCurrent();
     CFramebufferBindingGuard bindings{g_pHyprOpenGL};
-    const bool shm = buffer->type() == Aquamarine::BUFFER_TYPE_SHM;
+    const bool                shm = buffer->type() == Aquamarine::BUFFER_TYPE_SHM;
     Aquamarine::SDMABUFAttrs dma{};
     if (!shm) {
         dma = buffer->dmabuf();
@@ -90,26 +90,32 @@ void CGLRenderbuffer::unbind() {
     if (m_shm) {
         auto buffer = m_hlBuffer.lock();
         if (buffer) {
-            auto data = buffer->beginDataPtr(0);
-            auto* pixels = std::get<0>(data);
-            const size_t length = std::get<2>(data);
-            const auto attrs = buffer->shm();
-            const size_t width = static_cast<size_t>(buffer->size.x);
-            const size_t height = static_cast<size_t>(buffer->size.y);
-            const size_t rowBytes = width * 4;
+            auto          data   = buffer->beginDataPtr(0);
+            auto*         pixels = std::get<0>(data);
+            const size_t  length = std::get<2>(data);
+            const auto    attrs  = buffer->shm();
+            const size_t  width  = static_cast<size_t>(buffer->size.x);
+            const size_t  height = static_cast<size_t>(buffer->size.y);
+            const size_t  rowBytes = width * 4;
             if (pixels && attrs.success && attrs.stride >= static_cast<int>(rowBytes) && length >= static_cast<size_t>(attrs.stride) * height) {
                 std::vector<uint8_t> readback(rowBytes * height);
                 glReadPixels(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height), GL_RGBA, GL_UNSIGNED_BYTE, readback.data());
                 for (size_t y = 0; y < height; ++y) {
                     const auto* src = readback.data() + (height - 1 - y) * rowBytes;
-                    auto* dst = pixels + y * static_cast<size_t>(attrs.stride);
+                    auto*       dst = pixels + y * static_cast<size_t>(attrs.stride);
                     for (size_t x = 0; x < width; ++x) {
                         const auto* s = src + x * 4;
-                        auto* d = dst + x * 4;
+                        auto*       d = dst + x * 4;
                         if (m_shmFormat == DRM_FORMAT_XRGB8888 || m_shmFormat == DRM_FORMAT_ARGB8888) {
-                            d[0] = s[2]; d[1] = s[1]; d[2] = s[0]; d[3] = m_shmFormat == DRM_FORMAT_XRGB8888 ? 0xFF : s[3];
+                            d[0] = s[2];
+                            d[1] = s[1];
+                            d[2] = s[0];
+                            d[3] = m_shmFormat == DRM_FORMAT_XRGB8888 ? 0xFF : s[3];
                         } else {
-                            d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; d[3] = m_shmFormat == DRM_FORMAT_XBGR8888 ? 0xFF : s[3];
+                            d[0] = s[0];
+                            d[1] = s[1];
+                            d[2] = s[2];
+                            d[3] = m_shmFormat == DRM_FORMAT_XBGR8888 ? 0xFF : s[3];
                         }
                     }
                 }
