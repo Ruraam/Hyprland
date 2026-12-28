@@ -106,6 +106,13 @@ in
       machine.copy_from_machine("/tmp/exit_status")
       machine.copy_from_machine("/tmp/exit_status_gtests")
 
+      # Assert that this VM exercised the DRM-less SHM + surfaceless EGL path.
+      _, hyprlog = machine.execute("cat /tmp/hyprlog")
+      assert "Running on DRMFD: -1" in hyprlog, "Hyprland unexpectedly opened a DRM device"
+      assert "EGL: initializing DRM-less surfaceless display" in hyprlog, "surfaceless EGL path was not selected"
+      assert "Acquired SHM buffer" in hyprlog, "Aquamarine did not allocate an SHM swapchain buffer"
+      assert "SHM readback verified with" in hyprlog, "GL readback did not verify rendered RGB content"
+
       # Finally - shutdown
       machine.shutdown()
     '';
