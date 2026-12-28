@@ -337,7 +337,7 @@ namespace Render::GL {
         GLuint                  m_currentProgram;
 
         void                    initDRMFormats();
-        void                    initEGL(bool gbm);
+        void                    initEGL(bool gbm, bool surfaceless = false);
         EGLDeviceEXT            eglDeviceFromDRMFD(int drmFD);
 
         // for the final shader
