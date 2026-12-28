@@ -315,7 +315,13 @@ CHyprOpenGLImpl::CHyprOpenGLImpl() : m_drmFD(g_pCompositor->m_drmRenderNode.fd >
     loadGLProc(&m_proc.eglDupNativeFenceFDANDROID, "eglDupNativeFenceFDANDROID");
     loadGLProc(&m_proc.eglWaitSyncKHR, "eglWaitSyncKHR");
 
-    // Native fence entry points are optional on the DRM-less software path; explicitSyncSupported() gates their use.
+    // Keep the native-fence requirement on the hardware path. DRM-less software rendering
+    // uses glFinish()/glFlush() and does not require these entry points.
+    if (m_drmFD >= 0) {
+        RASSERT(m_proc.eglCreateSyncKHR, "Display driver doesn't support eglCreateSyncKHR");
+        RASSERT(m_proc.eglDupNativeFenceFDANDROID, "Display driver doesn't support eglDupNativeFenceFDANDROID");
+        RASSERT(m_proc.eglWaitSyncKHR, "Display driver doesn't support eglWaitSyncKHR");
+    }
 
     if (EGLEXTENSIONS.contains("EGL_EXT_device_base") || EGLEXTENSIONS.contains("EGL_EXT_device_enumeration"))
         loadGLProc(&m_proc.eglQueryDevicesEXT, "eglQueryDevicesEXT");
@@ -400,7 +406,7 @@ CHyprOpenGLImpl::CHyprOpenGLImpl() : m_drmFD(g_pCompositor->m_drmRenderNode.fd >
     LOG(Log::DEBUG, "Supported EGL display extensions: ({}) {}", std::ranges::count(EGLEXTENSIONS_DISPLAY, ' '), EGLEXTENSIONS_DISPLAY);
 
 #if defined(__linux__)
-    m_exts.EGL_ANDROID_native_fence_sync_ext = EGLEXTENSIONS_DISPLAY.contains("EGL_ANDROID_native_fence_sync");
+    m_exts.EGL_ANDROID_native_fence_sync_ext = EGLEXTENSIONS_DISPLAY.contains("EGL_ANDROID_native_fence_sync") && m_proc.eglCreateSyncKHR && m_proc.eglDupNativeFenceFDANDROID && m_proc.eglWaitSyncKHR;
 
     if (!m_exts.EGL_ANDROID_native_fence_sync_ext)
         LOG(Log::WARN, "Your GPU does not support explicit sync via the EGL_ANDROID_native_fence_sync extension.");
