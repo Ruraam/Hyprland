@@ -10,6 +10,8 @@
 #include <hyprutils/signal/Signal.hpp>
 
 #include <dlfcn.h>
+#include <drm_fourcc.h>
+#include <cstring>
 
 using namespace Render::GL;
 
@@ -32,17 +34,33 @@ CGLRenderbuffer::~CGLRenderbuffer() {
 CGLRenderbuffer::CGLRenderbuffer(SP<Aquamarine::IBuffer> buffer, uint32_t format) : IRenderbuffer(buffer, format) {
     g_pHyprOpenGL->makeEGLCurrent();
     CFramebufferBindingGuard bindings{g_pHyprOpenGL};
-    auto                     dma = buffer->dmabuf();
-
-    m_image = g_pHyprOpenGL->createEGLImage(dma);
-    if (m_image == EGL_NO_IMAGE_KHR) {
-        LOG(Log::ERR, "rb: createEGLImage failed");
-        return;
+    const bool shm = buffer->type() == Aquamarine::BUFFER_TYPE_SHM;
+    SDMABUFAttrs dma{};
+    if (!shm) {
+        dma = buffer->dmabuf();
+        m_image = g_pHyprOpenGL->createEGLImage(dma);
+        if (m_image == EGL_NO_IMAGE_KHR) {
+            LOG(Log::ERR, "rb: createEGLImage failed");
+            return;
+        }
+    } else {
+        const auto attrs = buffer->shm();
+        if (!attrs.success || attrs.stride < static_cast<int>(buffer->size.x * 4) ||
+            (attrs.format != DRM_FORMAT_XRGB8888 && attrs.format != DRM_FORMAT_ARGB8888 && attrs.format != DRM_FORMAT_XBGR8888 && attrs.format != DRM_FORMAT_ABGR8888)) {
+            LOG(Log::ERR, "rb: invalid or unsupported SHM buffer attributes");
+            return;
+        }
+        m_shm = true;
+        m_shmFormat = attrs.format;
+        dma.format = attrs.format;
     }
 
     glGenRenderbuffers(1, &m_rbo);
     glBindRenderbuffer(GL_RENDERBUFFER, m_rbo);
-    g_pHyprOpenGL->m_proc.glEGLImageTargetRenderbufferStorageOES(GL_RENDERBUFFER, m_image);
+    if (shm)
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, static_cast<GLsizei>(buffer->size.x), static_cast<GLsizei>(buffer->size.y));
+    else
+        g_pHyprOpenGL->m_proc.glEGLImageTargetRenderbufferStorageOES(GL_RENDERBUFFER, m_image);
     glBindRenderbuffer(GL_RENDERBUFFER, 0);
 
     m_framebuffer = makeShared<CGLFramebuffer>();
@@ -69,5 +87,35 @@ void CGLRenderbuffer::bind() {
 }
 
 void CGLRenderbuffer::unbind() {
+    if (m_shm) {
+        auto buffer = m_hlBuffer.lock();
+        if (buffer) {
+            auto [pixels, format, length] = buffer->beginDataPtr(0);
+            const auto attrs = buffer->shm();
+            const size_t width = static_cast<size_t>(buffer->size.x);
+            const size_t height = static_cast<size_t>(buffer->size.y);
+            const size_t rowBytes = width * 4;
+            if (pixels && attrs.success && attrs.stride >= static_cast<int>(rowBytes) && length >= static_cast<size_t>(attrs.stride) * height) {
+                std::vector<uint8_t> readback(rowBytes * height);
+                glReadPixels(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height), GL_RGBA, GL_UNSIGNED_BYTE, readback.data());
+                for (size_t y = 0; y < height; ++y) {
+                    const auto* src = readback.data() + (height - 1 - y) * rowBytes;
+                    auto* dst = pixels + y * static_cast<size_t>(attrs.stride);
+                    for (size_t x = 0; x < width; ++x) {
+                        const auto* s = src + x * 4;
+                        auto* d = dst + x * 4;
+                        if (m_shmFormat == DRM_FORMAT_XRGB8888 || m_shmFormat == DRM_FORMAT_ARGB8888) {
+                            d[0] = s[2]; d[1] = s[1]; d[2] = s[0]; d[3] = m_shmFormat == DRM_FORMAT_XRGB8888 ? 0xFF : s[3];
+                        } else {
+                            d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; d[3] = m_shmFormat == DRM_FORMAT_XBGR8888 ? 0xFF : s[3];
+                        }
+                    }
+                }
+            } else {
+                LOG(Log::ERR, "rb: SHM readback buffer mapping or stride is invalid");
+            }
+            buffer->endDataPtr();
+        }
+    }
     GLFB(m_framebuffer)->unbind();
 }
