@@ -166,7 +166,8 @@ void CHyprOpenGLImpl::initEGL(bool gbm, bool surfaceless) {
 
     attrs.push_back(EGL_NONE);
 
-    m_eglDisplay = m_proc.eglGetPlatformDisplayEXT(surfaceless ? EGL_PLATFORM_SURFACELESS_MESA : (gbm ? EGL_PLATFORM_GBM_KHR : EGL_PLATFORM_DEVICE_EXT),
+    m_eglDisplay = m_proc.eglGetPlatformDisplayEXT(
+        surfaceless ? EGL_PLATFORM_SURFACELESS_MESA : (gbm ? EGL_PLATFORM_GBM_KHR : EGL_PLATFORM_DEVICE_EXT),
         surfaceless ? EGL_DEFAULT_DISPLAY : (gbm ? static_cast<void*>(m_gbmDevice) : static_cast<void*>(m_eglDevice)), attrs.data());
     if (m_eglDisplay == EGL_NO_DISPLAY)
         RASSERT(false, "EGL: failed to create a platform display");
@@ -406,7 +407,8 @@ CHyprOpenGLImpl::CHyprOpenGLImpl() : m_drmFD(g_pCompositor->m_drmRenderNode.fd >
     LOG(Log::DEBUG, "Supported EGL display extensions: ({}) {}", std::ranges::count(EGLEXTENSIONS_DISPLAY, ' '), EGLEXTENSIONS_DISPLAY);
 
 #if defined(__linux__)
-    m_exts.EGL_ANDROID_native_fence_sync_ext = EGLEXTENSIONS_DISPLAY.contains("EGL_ANDROID_native_fence_sync") && m_proc.eglCreateSyncKHR && m_proc.eglDupNativeFenceFDANDROID && m_proc.eglWaitSyncKHR;
+    m_exts.EGL_ANDROID_native_fence_sync_ext =
+        EGLEXTENSIONS_DISPLAY.contains("EGL_ANDROID_native_fence_sync") && m_proc.eglCreateSyncKHR && m_proc.eglDupNativeFenceFDANDROID && m_proc.eglWaitSyncKHR;
 
     if (!m_exts.EGL_ANDROID_native_fence_sync_ext)
         LOG(Log::WARN, "Your GPU does not support explicit sync via the EGL_ANDROID_native_fence_sync extension.");
