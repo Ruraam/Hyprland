@@ -411,8 +411,8 @@ CHyprOpenGLImpl::CHyprOpenGLImpl() : m_drmFD(g_pCompositor->m_drmRenderNode.fd >
     LOG(Log::DEBUG, "Supported EGL display extensions: ({}) {}", std::ranges::count(EGLEXTENSIONS_DISPLAY, ' '), EGLEXTENSIONS_DISPLAY);
 
 #if defined(__linux__)
-    m_exts.EGL_ANDROID_native_fence_sync_ext =
-        EGLEXTENSIONS_DISPLAY.contains("EGL_ANDROID_native_fence_sync") && m_proc.eglCreateSyncKHR && m_proc.eglDestroySyncKHR && m_proc.eglDupNativeFenceFDANDROID && m_proc.eglWaitSyncKHR;
+    m_exts.EGL_ANDROID_native_fence_sync_ext = EGLEXTENSIONS_DISPLAY.contains("EGL_ANDROID_native_fence_sync") && m_proc.eglCreateSyncKHR && m_proc.eglDestroySyncKHR &&
+        m_proc.eglDupNativeFenceFDANDROID && m_proc.eglWaitSyncKHR;
 
     if (!m_exts.EGL_ANDROID_native_fence_sync_ext)
         LOG(Log::WARN, "Your GPU does not support explicit sync via the EGL_ANDROID_native_fence_sync extension.");
