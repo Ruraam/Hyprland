@@ -16,5 +16,7 @@ namespace Render::GL {
       private:
         void*  m_image = nullptr;
         GLuint m_rbo   = 0;
+        bool m_shm = false;
+        uint32_t m_shmFormat = 0;
     };
 }
