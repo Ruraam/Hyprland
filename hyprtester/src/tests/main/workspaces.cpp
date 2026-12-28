@@ -1298,24 +1298,32 @@ SUBTEST(luaSetWorkspaceUnfocusedRelative) {
 }
 
 TEST_CASE(luaSetWorkspace) {
+    static constexpr const char* SECOND_MONITOR = "HEADLESS-3";
+
+    CScopeGuard guard = {[&]() {
+        if (getFromSocket("/monitors all").contains(SECOND_MONITOR))
+            getFromSocket(std::format("/output remove {}", SECOND_MONITOR));
+    }};
+
     // add a new monitor
     NLog::log("{}Adding a new monitor", Colors::YELLOW);
-    ASSERT(getFromSocket("/output create headless HEADLESS-3"), "ok");
+    ASSERT(getFromSocket(std::format("/output create headless {}", SECOND_MONITOR)), "ok");
 
     // should take workspace 2
     {
         auto str = getFromSocket("/monitors");
         ASSERT_CONTAINS(str, "active workspace: 2 (2)");
         ASSERT_CONTAINS(str, "active workspace: 1 (1)");
-        ASSERT_CONTAINS(str, "HEADLESS-3");
+        ASSERT_CONTAINS(str, SECOND_MONITOR);
     }
 
     // plonk a recognizable window on the first monitor
     OK(getFromSocket("/dispatch hl.dsp.focus({ monitor = 'HEADLESS-2' })"));
+    const auto monitorID = getFromSocket("/repl hl.get_monitor('HEADLESS-2').id");
     SPAWN_KITTY("ws1");
     {
         auto str = getFromSocket("/activewindow");
-        ASSERT_CONTAINS(str, "monitor: 1");
+        ASSERT_CONTAINS(str, std::format("monitor: {}", monitorID));
         ASSERT_CONTAINS(str, "workspace: 1 (1)");
     }
 
@@ -1333,7 +1341,6 @@ TEST_CASE(luaSetWorkspace) {
 
     // clean up
     Tests::killAllWindows();
-    OK(getFromSocket("/output remove HEADLESS-3"));
 }
 
 TEST_CASE(luaSetSpecialWorkspace) {
