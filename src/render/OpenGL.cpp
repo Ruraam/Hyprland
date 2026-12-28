@@ -84,6 +84,10 @@ static inline void loadGLProc(void* pProc, const char* name) {
     *sc<void**>(pProc) = proc;
 }
 
+static inline void loadOptionalGLProc(void* pProc, const char* name) {
+    *sc<void**>(pProc) = rc<void*>(eglGetProcAddress(name));
+}
+
 static enum Hyprutils::CLI::eLogLevel eglLogToLevel(EGLint type) {
     switch (type) {
         case EGL_DEBUG_MSG_CRITICAL_KHR: return Log::CRIT;
@@ -311,10 +315,10 @@ CHyprOpenGLImpl::CHyprOpenGLImpl() : m_drmFD(g_pCompositor->m_drmRenderNode.fd >
     loadGLProc(&m_proc.glEGLImageTargetTexture2DOES, "glEGLImageTargetTexture2DOES");
     loadGLProc(&m_proc.eglDebugMessageControlKHR, "eglDebugMessageControlKHR");
     loadGLProc(&m_proc.eglGetPlatformDisplayEXT, "eglGetPlatformDisplayEXT");
-    loadGLProc(&m_proc.eglCreateSyncKHR, "eglCreateSyncKHR");
-    loadGLProc(&m_proc.eglDestroySyncKHR, "eglDestroySyncKHR");
-    loadGLProc(&m_proc.eglDupNativeFenceFDANDROID, "eglDupNativeFenceFDANDROID");
-    loadGLProc(&m_proc.eglWaitSyncKHR, "eglWaitSyncKHR");
+    loadOptionalGLProc(&m_proc.eglCreateSyncKHR, "eglCreateSyncKHR");
+    loadOptionalGLProc(&m_proc.eglDestroySyncKHR, "eglDestroySyncKHR");
+    loadOptionalGLProc(&m_proc.eglDupNativeFenceFDANDROID, "eglDupNativeFenceFDANDROID");
+    loadOptionalGLProc(&m_proc.eglWaitSyncKHR, "eglWaitSyncKHR");
 
     // Keep the native-fence requirement on the hardware path. DRM-less software rendering
     // uses glFinish()/glFlush() and does not require these entry points.
