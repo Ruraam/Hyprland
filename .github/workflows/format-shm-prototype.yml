@@ -8,12 +8,14 @@ on:
 jobs:
   format:
     runs-on: ubuntu-latest
+    container:
+      image: archlinux
     steps:
       - uses: actions/checkout@v6
       - name: Install clang-format
         run: |
-          sudo apt-get update
-          sudo apt-get install -y clang-format
+          pacman --noconfirm --noprogressbar -Syyu
+          pacman --noconfirm --noprogressbar -Sy clang
       - name: Format prototype sources
         run: |
           clang-format -i src/render/gl/GLRenderbuffer.hpp
