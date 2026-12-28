@@ -35,7 +35,7 @@ CGLRenderbuffer::CGLRenderbuffer(SP<Aquamarine::IBuffer> buffer, uint32_t format
     g_pHyprOpenGL->makeEGLCurrent();
     CFramebufferBindingGuard bindings{g_pHyprOpenGL};
     const bool shm = buffer->type() == Aquamarine::BUFFER_TYPE_SHM;
-    SDMABUFAttrs dma{};
+    Aquamarine::SDMABUFAttrs dma{};
     if (!shm) {
         dma = buffer->dmabuf();
         m_image = g_pHyprOpenGL->createEGLImage(dma);
@@ -90,7 +90,9 @@ void CGLRenderbuffer::unbind() {
     if (m_shm) {
         auto buffer = m_hlBuffer.lock();
         if (buffer) {
-            auto [pixels, format, length] = buffer->beginDataPtr(0);
+            auto data = buffer->beginDataPtr(0);
+            auto* pixels = std::get<0>(data);
+            const size_t length = std::get<2>(data);
             const auto attrs = buffer->shm();
             const size_t width = static_cast<size_t>(buffer->size.x);
             const size_t height = static_cast<size_t>(buffer->size.y);
