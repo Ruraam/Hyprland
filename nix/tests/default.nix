@@ -27,6 +27,8 @@ in
           "XDG_RUNTIME_DIR" = "/tmp";
           "XDG_CACHE_HOME" = "/tmp";
           "KITTY_CONFIG_DIRECTORY" = "/etc/kitty";
+          "LIBGL_ALWAYS_SOFTWARE" = "1";
+          "EGL_PLATFORM" = "surfaceless";
         };
 
         environment.etc."kitty/kitty.conf".text = ''
@@ -67,7 +69,8 @@ in
           };
 
           # Doesn't seem to do much, thought it would fix XWayland crashing
-          qemu.options = [ "-vga none -device virtio-gpu-pci" ];
+          # No virtual GPU: force the DRM-less headless + EGL surfaceless path.
+          qemu.options = [ "-vga none" ];
         };
       };
 
