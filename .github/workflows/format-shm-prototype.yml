@@ -11,11 +11,12 @@ jobs:
     container:
       image: archlinux
     steps:
-      - uses: actions/checkout@v6
-      - name: Install clang-format
+      - name: Install formatter and Git
         run: |
           pacman --noconfirm --noprogressbar -Syyu
-          pacman --noconfirm --noprogressbar -Sy clang
+          pacman --noconfirm --noprogressbar -Sy git clang
+      - name: Checkout prototype branch
+        run: git clone --depth 1 --branch prototype/shm-renderer-phase2 https://github.com/Ruraam/Hyprland.git .
       - name: Format prototype sources
         run: |
           clang-format -i src/render/gl/GLRenderbuffer.hpp
