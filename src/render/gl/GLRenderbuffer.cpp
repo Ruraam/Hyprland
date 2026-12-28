@@ -106,7 +106,7 @@ void CGLRenderbuffer::unbind() {
                         ++nonZeroRGBPixels;
                 }
                 if (nonZeroRGBPixels == 0)
-                    LOG(Log::ERR, "rb: SHM readback produced no non-zero RGB pixels");
+                    LOG(Log::DEBUG, "rb: SHM readback is black");
                 else
                     LOG(Log::INFO, "rb: SHM readback verified with {} non-zero RGB pixels", nonZeroRGBPixels);
 
