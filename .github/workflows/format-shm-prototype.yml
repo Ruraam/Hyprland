@@ -1,0 +1,29 @@
+name: Format SHM prototype sources
+
+on:
+  push:
+    branches:
+      - prototype/shm-renderer-phase2
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install clang-format
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format
+      - name: Format prototype sources
+        run: |
+          clang-format -i src/render/gl/GLRenderbuffer.hpp
+          clang-format -i src/render/gl/GLRenderbuffer.cpp
+          clang-format -i src/render/OpenGL.cpp
+      - name: Upload formatted sources
+        uses: actions/upload-artifact@v7
+        with:
+          name: shm-clang-formatted
+          path: |
+            src/render/gl/GLRenderbuffer.hpp
+            src/render/gl/GLRenderbuffer.cpp
+            src/render/OpenGL.cpp
