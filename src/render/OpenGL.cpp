@@ -9,6 +9,7 @@
 #include <random>
 #include <pango/pangocairo.h>
 #include "OpenGL.hpp"
+#include <cstdlib>
 #include "../desktop/view/window/WindowPresentation.hpp"
 #include "Renderer.hpp"
 #include "SceneResources.hpp"
@@ -394,6 +395,8 @@ CHyprOpenGLImpl::CHyprOpenGLImpl() : m_drmFD(g_pCompositor->m_drmRenderNode.fd >
     LOG(Log::DEBUG, "Using: {}", rc<const char*>(glGetString(GL_VERSION)));
     LOG(Log::DEBUG, "Vendor: {}", rc<const char*>(glGetString(GL_VENDOR)));
     LOG(Log::DEBUG, "Renderer: {}", rc<const char*>(glGetString(GL_RENDERER)));
+    const char* lpNumThreads = std::getenv("LP_NUM_THREADS");
+    LOG(Log::INFO, "APKARCHY_HYPR_RENDERER renderer={} vendor={} LP_NUM_THREADS={}", rc<const char*>(glGetString(GL_RENDERER)), rc<const char*>(glGetString(GL_VENDOR)), lpNumThreads ? lpNumThreads : "(unset)");
     LOG(Log::DEBUG, "Supported extensions: ({}) {}", std::ranges::count(m_extensions, ' '), m_extensions);
 
     m_exts.EXT_read_format_bgra        = m_extensions.contains("GL_EXT_read_format_bgra");

@@ -1,4 +1,5 @@
 #include "GLFramebuffer.hpp"
+#include "../PerfInstrumentation.hpp"
 #include "../OpenGL.hpp"
 #include "../Renderer.hpp"
 #include "macros.hpp"
@@ -134,6 +135,7 @@ void CGLFramebuffer::release() {
 }
 
 bool CGLFramebuffer::readPixels(CHLBufferReference buffer, uint32_t offsetX, uint32_t offsetY, uint32_t width, uint32_t height) {
+    const auto apkPerfReadStart = std::chrono::steady_clock::now();
     auto shm = buffer->shm();
     if (!shm.success) {
         LOG(Log::ERR, "Can't copy: buffer is not shm");
@@ -238,7 +240,8 @@ bool CGLFramebuffer::readPixels(CHLBufferReference buffer, uint32_t offsetX, uin
     }
 
     glPixelStorei(GL_PACK_ALIGNMENT, 4);
-
+    const auto apkPerfReadNs = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - apkPerfReadStart).count();
+    APKarchyPerf::recordReadPixels(static_cast<uint64_t>(apkPerfReadNs), static_cast<uint64_t>(readWidth) * readHeight * 4u);
     return true;
 }
 

@@ -1,4 +1,5 @@
 #include "Renderer.hpp"
+#include "PerfInstrumentation.hpp"
 #include "../Compositor.hpp"
 #include "../helpers/math/Math.hpp"
 #include <algorithm>
@@ -2251,6 +2252,7 @@ void IHyprRenderer::renderMirrored(CRenderContext& ctx) {
 }
 
 void IHyprRenderer::renderMonitor(PHLMONITOR pMonitor, bool commit) {
+    const auto apkPerfFrameStart = std::chrono::steady_clock::now();
     if (m_renderingMonitor || m_context.active() || !pMonitor)
         return;
 
@@ -2517,6 +2519,23 @@ void IHyprRenderer::renderMonitor(PHLMONITOR pMonitor, bool commit) {
             Debug::overlay()->renderDataNoOverlay(pMonitor, noOverlayUs);
         } else
             Debug::overlay()->renderDataNoOverlay(pMonitor, durationUs);
+    }
+
+    static auto apkPerfWindowStart = std::chrono::steady_clock::now();
+    static uint64_t apkPerfRenderFrames = 0, apkPerfRenderTotalNs = 0, apkPerfRenderMaxNs = 0;
+    const auto apkPerfRenderNs = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - apkPerfFrameStart).count();
+    ++apkPerfRenderFrames;
+    apkPerfRenderTotalNs += static_cast<uint64_t>(apkPerfRenderNs);
+    if (static_cast<uint64_t>(apkPerfRenderNs) > apkPerfRenderMaxNs) apkPerfRenderMaxNs = apkPerfRenderNs;
+    const auto apkPerfNow = std::chrono::steady_clock::now();
+    if (apkPerfNow - apkPerfWindowStart >= std::chrono::seconds(5)) {
+        const auto readPixels = APKarchyPerf::takeReadPixelsWindow();
+        const auto renderAvgMs = apkPerfRenderFrames ? apkPerfRenderTotalNs / 1000000.0 / apkPerfRenderFrames : 0.0;
+        const auto readAvgMs = readPixels.calls ? readPixels.totalNs / 1000000.0 / readPixels.calls : 0.0;
+        LOG(Log::INFO, "APKARCHY_HYPR_PERF output={}x{} render_frames={} render_avg_ms={:.3f} render_max_ms={:.3f} readpixels_calls={} readpixels_avg_ms={:.3f} readpixels_max_ms={:.3f} readpixels_bytes={}",
+            pMonitor->m_pixelSize.x, pMonitor->m_pixelSize.y, apkPerfRenderFrames, renderAvgMs, apkPerfRenderMaxNs / 1000000.0,
+            readPixels.calls, readAvgMs, readPixels.maxNs / 1000000.0, readPixels.bytes);
+        apkPerfWindowStart = apkPerfNow; apkPerfRenderFrames = 0; apkPerfRenderTotalNs = 0; apkPerfRenderMaxNs = 0;
     }
 }
 
