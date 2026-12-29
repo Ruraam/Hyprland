@@ -357,7 +357,7 @@ namespace Render::GL {
 
         void                           scheduleShaderCompilerRelease();
         void                           initDRMFormats();
-        void                           initEGL(bool gbm);
+        void                           initEGL(bool gbm, bool surfaceless = false);
         EGLDeviceEXT                   eglDeviceFromDRMFD(int drmFD);
 
         //
