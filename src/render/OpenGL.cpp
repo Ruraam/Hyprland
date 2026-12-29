@@ -396,7 +396,12 @@ CHyprOpenGLImpl::CHyprOpenGLImpl() : m_drmFD(g_pCompositor->m_drmRenderNode.fd >
     LOG(Log::DEBUG, "Vendor: {}", rc<const char*>(glGetString(GL_VENDOR)));
     LOG(Log::DEBUG, "Renderer: {}", rc<const char*>(glGetString(GL_RENDERER)));
     const char* lpNumThreads = std::getenv("LP_NUM_THREADS");
-    LOG(Log::INFO, "APKARCHY_HYPR_RENDERER renderer={} vendor={} LP_NUM_THREADS={}", rc<const char*>(glGetString(GL_RENDERER)), rc<const char*>(glGetString(GL_VENDOR)), lpNumThreads ? lpNumThreads : "(unset)");
+    const char* glRenderer = rc<const char*>(glGetString(GL_RENDERER));
+    const char* glVersion = rc<const char*>(glGetString(GL_VERSION));
+    const bool isLlvmpipe = glRenderer && std::string{glRenderer}.find("llvmpipe") != std::string::npos;
+    LOG(Log::INFO, "APKARCHY_HYPR_RENDERER GL_RENDERER={} GL_VERSION={} llvmpipe_threads_effective={} LP_NUM_THREADS_configured={}",
+        glRenderer ? glRenderer : "(unavailable)", glVersion ? glVersion : "(unavailable)",
+        isLlvmpipe ? "unavailable_via_GL_API" : "not_applicable", lpNumThreads ? lpNumThreads : "(unset)");
     LOG(Log::DEBUG, "Supported extensions: ({}) {}", std::ranges::count(m_extensions, ' '), m_extensions);
 
     m_exts.EXT_read_format_bgra        = m_extensions.contains("GL_EXT_read_format_bgra");

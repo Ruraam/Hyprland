@@ -86,6 +86,14 @@ using namespace NColorManagement;
 using namespace Desktop::View;
 using namespace Render;
 
+namespace {
+struct SAPKarchyPerf2Stages { uint64_t windowsNs = 0; uint64_t layersNs = 0; uint64_t prepareNs = 0; uint64_t cursorNs = 0; };
+static thread_local SAPKarchyPerf2Stages g_apkPerf2Stages;
+static uint64_t apkPerf2ElapsedNs(std::chrono::steady_clock::time_point start) {
+    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count());
+}
+}
+
 extern "C" {
 #include <xf86drm.h>
 }
@@ -1231,6 +1239,7 @@ void IHyprRenderer::renderAllClientsForWorkspace(CRenderContext& ctx, PHLMONITOR
             pass.add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{SRenderModifData{}}));
     });
 
+    auto apkPerf2LayersStart = std::chrono::steady_clock::now();
     if UNLIKELY (!pWorkspace) {
         // allow rendering without a workspace. In this case, just render layers.
 
@@ -1252,7 +1261,7 @@ void IHyprRenderer::renderAllClientsForWorkspace(CRenderContext& ctx, PHLMONITOR
             renderLayer(ctx, ls.lock(), pMonitor, time);
         }
         renderFadeouts(ctx, pMonitor, Desktop::FADEOUT_PLANE_LAYER_OVERLAY);
-
+        g_apkPerf2Stages.layersNs += apkPerf2ElapsedNs(apkPerf2LayersStart);
         return;
     }
 
@@ -1267,6 +1276,9 @@ void IHyprRenderer::renderAllClientsForWorkspace(CRenderContext& ctx, PHLMONITOR
         }
         renderFadeouts(ctx, pMonitor, Desktop::FADEOUT_PLANE_LAYER_BOTTOM, SHELL_WORKSPACE, mode);
     }
+
+    g_apkPerf2Stages.layersNs += apkPerf2ElapsedNs(apkPerf2LayersStart);
+    const auto apkPerf2WindowsStart = std::chrono::steady_clock::now();
 
     // pre window pass
     if (preBlurQueued(ctx))
@@ -1328,9 +1340,12 @@ void IHyprRenderer::renderAllClientsForWorkspace(CRenderContext& ctx, PHLMONITOR
         renderFadeouts(ctx, pMonitor, Desktop::FADEOUT_PLANE_WINDOW_PINNED, pWorkspace, mode);
 
     Event::bus()->m_events.render.stage.emit({RENDER_POST_WINDOWS, pMonitor, ctx});
+    g_apkPerf2Stages.windowsNs += apkPerf2ElapsedNs(apkPerf2WindowsStart);
+    apkPerf2LayersStart = std::chrono::steady_clock::now();
 
     if (!sceneIncludesShell(mode)) {
         renderFadeouts(ctx, pMonitor, Desktop::FADEOUT_PLANE_POPUP, pWorkspace, mode);
+        g_apkPerf2Stages.layersNs += apkPerf2ElapsedNs(apkPerf2LayersStart);
         return;
     }
 
@@ -1354,6 +1369,7 @@ void IHyprRenderer::renderAllClientsForWorkspace(CRenderContext& ctx, PHLMONITOR
 
     if (mode == eSceneMode::MONITOR)
         renderDragIcon(ctx, pMonitor, time);
+    g_apkPerf2Stages.layersNs += apkPerf2ElapsedNs(apkPerf2LayersStart);
 }
 
 void IHyprRenderer::renderIME(CRenderContext& ctx, PHLMONITOR pMonitor, const Time::steady_tp& now, const CBox& geometry) {
@@ -2259,6 +2275,7 @@ void IHyprRenderer::renderMonitor(PHLMONITOR pMonitor, bool commit) {
     // Hooks outside a render session must not re-enter monitor orchestration.
     m_renderingMonitor = true;
     const CScopeGuard                                     monitorRenderGuard([this] { m_renderingMonitor = false; });
+    g_apkPerf2Stages = {};
 
     static std::chrono::high_resolution_clock::time_point renderStart        = std::chrono::high_resolution_clock::now();
     static std::chrono::high_resolution_clock::time_point renderStartOverlay = std::chrono::high_resolution_clock::now();
@@ -2412,6 +2429,7 @@ void IHyprRenderer::renderMonitor(PHLMONITOR pMonitor, bool commit) {
     }
 
     Event::bus()->m_events.render.stage.emit({RENDER_BEGIN, pMonitor, ctx});
+    g_apkPerf2Stages.prepareNs = apkPerf2ElapsedNs(apkPerfFrameStart);
 
     bool renderCursor = true;
 
@@ -2460,8 +2478,10 @@ void IHyprRenderer::renderMonitor(PHLMONITOR pMonitor, bool commit) {
     renderCursor = renderCursor && shouldRenderCursor();
 
     if (renderCursor) {
+        const auto cursorStart = std::chrono::steady_clock::now();
         TRACY_GPU_ZONE("RenderCursor");
         Pointer::mgr()->renderSoftwareCursorsFor(ctx, pMonitor->m_self.lock(), NOW, ctx.m_data.damage);
+        g_apkPerf2Stages.cursorNs += apkPerf2ElapsedNs(cursorStart);
     }
 
     if (pMonitor->m_dpmsBlackOpacity->value() != 0.F) {
@@ -2475,6 +2495,7 @@ void IHyprRenderer::renderMonitor(PHLMONITOR pMonitor, bool commit) {
     Event::bus()->m_events.render.stage.emit({RENDER_LAST_MOMENT, pMonitor, ctx});
 
     finishing               = true;
+    const auto apkPerf2CommitStart = std::chrono::steady_clock::now();
     const auto renderResult = endRender();
 
     TRACY_GPU_COLLECT;
@@ -2502,6 +2523,8 @@ void IHyprRenderer::renderMonitor(PHLMONITOR pMonitor, bool commit) {
         pMonitor->m_commitCoordinator->stageRenderedDamage(renderResult.finalDamage, pMonitor->needsACopyFB());
     }
 
+    const auto apkPerf2CommitFrameNs = apkPerf2ElapsedNs(apkPerf2CommitStart);
+
     if (shouldTear && submitted)
         pMonitor->m_tearingState.busy = true;
 
@@ -2523,19 +2546,29 @@ void IHyprRenderer::renderMonitor(PHLMONITOR pMonitor, bool commit) {
 
     static auto apkPerfWindowStart = std::chrono::steady_clock::now();
     static uint64_t apkPerfRenderFrames = 0, apkPerfRenderTotalNs = 0, apkPerfRenderMaxNs = 0;
-    const auto apkPerfRenderNs = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - apkPerfFrameStart).count();
+    static uint64_t apkPerf2PrepareNs = 0, apkPerf2WindowsNs = 0, apkPerf2LayersCursorNs = 0, apkPerf2CommitTotalNs = 0;
+    const auto apkPerfRenderNs = apkPerf2ElapsedNs(apkPerfFrameStart);
     ++apkPerfRenderFrames;
-    apkPerfRenderTotalNs += static_cast<uint64_t>(apkPerfRenderNs);
-    if (static_cast<uint64_t>(apkPerfRenderNs) > apkPerfRenderMaxNs) apkPerfRenderMaxNs = apkPerfRenderNs;
+    apkPerfRenderTotalNs += apkPerfRenderNs;
+    if (apkPerfRenderNs > apkPerfRenderMaxNs) apkPerfRenderMaxNs = apkPerfRenderNs;
+    apkPerf2PrepareNs += g_apkPerf2Stages.prepareNs;
+    apkPerf2WindowsNs += g_apkPerf2Stages.windowsNs;
+    apkPerf2LayersCursorNs += g_apkPerf2Stages.layersNs + g_apkPerf2Stages.cursorNs;
+    apkPerf2CommitTotalNs += apkPerf2CommitFrameNs;
     const auto apkPerfNow = std::chrono::steady_clock::now();
     if (apkPerfNow - apkPerfWindowStart >= std::chrono::seconds(5)) {
         const auto readPixels = APKarchyPerf::takeReadPixelsWindow();
         const auto renderAvgMs = apkPerfRenderFrames ? apkPerfRenderTotalNs / 1000000.0 / apkPerfRenderFrames : 0.0;
         const auto readAvgMs = readPixels.calls ? readPixels.totalNs / 1000000.0 / readPixels.calls : 0.0;
+        const auto frames = static_cast<double>(apkPerfRenderFrames ? apkPerfRenderFrames : 1);
         LOG(Log::INFO, "APKARCHY_HYPR_PERF output={}x{} render_frames={} render_avg_ms={:.3f} render_max_ms={:.3f} readpixels_calls={} readpixels_avg_ms={:.3f} readpixels_max_ms={:.3f} readpixels_bytes={}",
             pMonitor->m_pixelSize.x, pMonitor->m_pixelSize.y, apkPerfRenderFrames, renderAvgMs, apkPerfRenderMaxNs / 1000000.0,
             readPixels.calls, readAvgMs, readPixels.maxNs / 1000000.0, readPixels.bytes);
+        LOG(Log::INFO, "APKARCHY_HYPR_PERF2 window_s=5 frames={} prepare_damage_avg_ms={:.3f} windows_avg_ms={:.3f} layers_cursor_avg_ms={:.3f} commit_present_avg_ms={:.3f} wait_avg_ms=0.000 wait_scope=outside_renderMonitor",
+            apkPerfRenderFrames, apkPerf2PrepareNs / 1000000.0 / frames, apkPerf2WindowsNs / 1000000.0 / frames,
+            apkPerf2LayersCursorNs / 1000000.0 / frames, apkPerf2CommitTotalNs / 1000000.0 / frames);
         apkPerfWindowStart = apkPerfNow; apkPerfRenderFrames = 0; apkPerfRenderTotalNs = 0; apkPerfRenderMaxNs = 0;
+        apkPerf2PrepareNs = 0; apkPerf2WindowsNs = 0; apkPerf2LayersCursorNs = 0; apkPerf2CommitTotalNs = 0;
     }
 }
 
