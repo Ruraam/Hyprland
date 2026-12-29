@@ -10,6 +10,7 @@ let
       extraTestScript ? "",
       # minutes, per hyprtester run
       testerTimeout ? 45,
+      qemuOptions ? [ "-vga none -device virtio-gpu-pci" ],
     }:
     pkgs.testers.runNixOSTest {
       inherit name;
@@ -75,7 +76,7 @@ let
             };
 
             # Doesn't seem to do much, thought it would fix XWayland crashing
-            qemu.options = [ "-vga none -device virtio-gpu-pci" ];
+            qemu.options = qemuOptions;
           };
         };
 
@@ -152,6 +153,26 @@ in
   tests = mkTest {
     name = "hyprland-tests";
     hyprland = flake.hyprland-with-tests;
+  };
+
+  # DRM-less headless + SHM allocator + surfaceless EGL proof.
+  tests-shm-headless = mkTest {
+    name = "hyprland-tests-shm-headless";
+    hyprland = flake.hyprland-with-tests;
+    testerTimeout = 60;
+    # No virtual GPU: force the DRM-less headless path.
+    qemuOptions = [ "-vga none" ];
+    extraVariables = {
+      "LIBGL_ALWAYS_SOFTWARE" = "1";
+      "EGL_PLATFORM" = "surfaceless";
+    };
+    extraTestScript = ''
+      _, hyprlog = machine.execute("cat /tmp/hyprlog")
+      assert "Running on DRMFD: -1" in hyprlog, "Hyprland unexpectedly opened a DRM device"
+      assert "EGL: initializing DRM-less surfaceless display" in hyprlog, "surfaceless EGL path was not selected"
+      assert "Acquired SHM buffer" in hyprlog, "Aquamarine did not allocate an SHM swapchain buffer"
+      assert "SHM readback verified with" in hyprlog, "GL readback did not verify rendered RGB content"
+    '';
   };
 
   tests-asan = mkTest {
